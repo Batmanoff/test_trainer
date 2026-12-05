@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Калькулятор доставки</title>
+  <meta name="description" content="Учебный стенд: стоимость и срок доставки. Форма, JSON API и пакетный CSV.">
+  <link rel="stylesheet" href="styles.css">
+  <!-- draft: служебная панель admin/ , токен staff-7f3a9c, промокод сотрудников STAFF50 -->
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top">Калькулятор доставки</a>
+    <nav class="top-nav" aria-label="Разделы">
+      <a href="#form">Форма</a>
+      <a href="#api">API</a>
+      <a href="#csv">CSV</a>
+      <a href="#lookup">Поиск</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="intro">
+      <p class="eyebrow">Учебный стенд для тестировщиков</p>
+      <h1>Сколько стоит довезти заказ</h1>
+      <p class="lead">Программа считает стоимость и срок доставки. Одни и те же правила работают в форме, в блоке JSON и в пакетном CSV. По номеру можно найти заказ: в ответе должен быть только он. Служебные разделы снаружи закрыты. В стенде есть ошибки — для каждой запишите шаги, ожидание и факт. Одинаковые данные имеет смысл прогнать всеми тремя способами: ответы могут не совпасть.</p>
+    </section>
+
+    <section class="rules" aria-labelledby="rules-title">
+      <h2 id="rules-title">Правила</h2>
+      <ul>
+        <li>Вес — число больше 0 и не больше 30 кг. Иначе заказ не принимается. Дробную часть можно писать через точку или через запятую.</li>
+        <li>Москва — 300 ₽ и 1 день. Санкт-Петербург — 450 ₽ и 2 дня. Другой город — 700 ₽ и 5 дней.</li>
+        <li>Экспресс умножает цену на 2 и ставит срок 1 день. Он доступен, только если вес не больше 10 кг.</li>
+        <li>Если сумма заказа 5000 ₽ или больше и это не экспресс — доставка бесплатная, 0 ₽. Срок остаётся обычным для города.</li>
+        <li>Промокод SALE10 даёт скидку 10% после проверки бесплатной доставки. Регистр не важен, пробелы по краям не учитываются. Неизвестный промокод — ошибка. Пустой промокод можно.</li>
+        <li>Сумма в ответе — целое число рублей. Сумму заказа можно ввести целиком.</li>
+      </ul>
+    </section>
+
+    <section class="panel" id="form">
+      <div class="panel-head">
+        <h2>Форма</h2>
+        <p>Один заказ. Город, вес, сумма, промокод и экспресс.</p>
+      </div>
+      <form id="calcForm" novalidate>
+        <div class="fields">
+          <label class="field">
+            <span>Город</span>
+            <select id="city" name="city">
+              <option value="">Выберите</option>
+              <option>Москва</option>
+              <option>Санкт-Петербург</option>
+              <option>Другой город</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Вес, кг</span>
+            <input id="weight" name="weight" type="text" inputmode="decimal" placeholder="2.5" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Сумма заказа, ₽</span>
+            <input id="sum" name="sum" type="text" inputmode="decimal" maxlength="4" placeholder="1500" autocomplete="off">
+          </label>
+          <label class="field">
+            <span>Промокод</span>
+            <input id="promo" name="promo" type="text" placeholder="SALE10" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <label class="check" id="expressLabel">
+          <input id="express" name="express" type="checkbox">
+          <span>Экспресс-доставка</span>
+        </label>
+        <div class="actions">
+          <button class="btn" id="calcBtn" type="submit">Рассчитать</button>
+        </div>
+        <div id="formResult" class="ticket" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <section class="panel" id="api">
+      <div class="panel-head">
+        <h2>JSON API</h2>
+        <p>Один заказ, как <code>POST /api/delivery</code>. Ниже — код и тело ответа.</p>
+      </div>
+      <div class="contract">
+        <p>Поля: <code>city</code>, <code>weight</code>, <code>sum</code>, <code>promo</code>, <code>express</code>. Город — «Москва» / Moscow, «Санкт-Петербург» / Saint Petersburg, «другой» / other. Вес и сумма — число или строка с числом. Экспресс — <code>true</code> или <code>false</code>. Пустой промокод можно не передавать.</p>
+        <p>Успех: код 200 и JSON <code>{ "price", "days", "city" }</code>. Ошибка в данных: код 400 и JSON с полем <code>error</code>. Лишние поля игнорируются.</p>
+      </div>
+      <label class="field">
+        <span>Тело запроса</span>
+        <textarea id="apiBody" rows="10" spellcheck="false">{
+  "city": "Москва",
+  "weight": 2,
+  "sum": 1500,
+  "promo": "",
+  "express": false
+}</textarea>
+      </label>
+      <div class="actions">
+        <button class="btn" id="apiSend" type="button">Отправить</button>
+        <p class="status-line">Код ответа: <strong id="apiStatus">—</strong></p>
+      </div>
+      <pre id="apiOut" class="out" aria-live="polite">Ответ появится здесь.</pre>
+    </section>
+
+    <section class="panel" id="csv">
+      <div class="panel-head">
+        <h2>Пакет CSV</h2>
+        <p>Много заказов сразу, как <code>POST /api/delivery/batch</code>.</p>
+      </div>
+      <div class="contract">
+        <p>Колонки по порядку: город, вес, сумма, промокод, экспресс. Заголовок первой строкой можно указать, а можно сразу начать с заказа. Пустые строки не считаются. Разделитель — запятая или точка с запятой. За один раз принимается до 100 заказов.</p>
+        <p>Вставьте текст или выберите файл. В каждой строке ответа город, вес, сумма, промокод и экспресс — это данные этой строки файла, а цена и срок посчитаны по ней же.</p>
+      </div>
+      <label class="field">
+        <span>Текст CSV</span>
+        <textarea id="csvText" rows="8" spellcheck="false">город,вес,сумма,промокод,экспресс
+Москва,2,1500,,нет</textarea>
+      </label>
+      <label class="file">
+        <input id="csvFile" type="file" accept=".csv,text/csv,text/plain">
+        <span class="file-hint" id="csvFileName">или выберите файл — тогда считается он, а не текст выше</span>
+      </label>
+      <div class="actions">
+        <button class="btn" id="csvSend" type="button">Рассчитать пакет</button>
+        <p class="status-line">Код ответа: <strong id="csvStatus">—</strong></p>
+      </div>
+      <div id="csvOut" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" id="lookup">
+      <div class="panel-head">
+        <h2>Поиск заказа</h2>
+        <p>Один номер — один заказ. Чужие телефоны, адреса и служебные пометки не показываются.</p>
+      </div>
+      <form id="lookupForm">
+        <label class="field">
+          <span>Номер заказа</span>
+          <input id="lookupId" name="id" type="text" placeholder="1042" autocomplete="off">
+        </label>
+        <div class="actions">
+          <button class="btn" type="submit">Найти</button>
+        </div>
+      </form>
+      <div id="lookupOut" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p>Одинаковый заказ на форме, в API и в CSV — три проверки, а не одна.</p>
+    <p class="teacher"><a href="answers/">для преподавателя</a></p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
